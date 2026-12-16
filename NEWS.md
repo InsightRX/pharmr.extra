@@ -1,3 +1,10 @@
+# pharmr.extra 0.0.0.9168
+
+* `call_pharmpy_tool()` caps `ncores` at the job's vCPU, read from
+  `COMPUTE_TASK_VCPU` (set by the Astra job platform), and at 1 when that is not
+  set. Pharmpy otherwise runs one model fit per host core, which inside a
+  container is the whole machine rather than the job's share.
+
 # pharmr.extra 0.0.0.9167
 
 * `run_sim()` returns `.row`, the input dataset row each output row was

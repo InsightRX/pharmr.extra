@@ -387,6 +387,9 @@ call_pharmpy_tool <- function(
     }
   }
 
+  ## Tools inside a job count the host's cores, so cap concurrent fits at the task's allotment.
+  options$ncores <- cap_ncores(options$ncores, verbose = verbose)
+
   ## prepare arguments for call
   args <- c(
     list(model = model),
@@ -565,4 +568,28 @@ seed_tmdd_results <- function(results, kd, verbose = TRUE) {
     )
   }
   dc$replace(results, parameter_estimates = ser)
+}
+
+#' Cap Pharmpy's concurrent model fits at the job's CPU allotment
+#'
+#' Pharmpy runs one model fit per core it counts, and inside a container it counts the host's
+#' cores, not the task's. The job platform states the task's vCPU in `COMPUTE_TASK_VCPU`; this
+#' returns `ncores` capped at it, or at 1 when no allotment is stated.
+#'
+#' @param ncores the `ncores` requested, or `NULL` for as many as allowed.
+#' @param allotment the task's vCPU, as text. Defaults to `COMPUTE_TASK_VCPU`.
+#' @param verbose print the cap that applies?
+#' @returns an integer, the number of fits to run at a time.
+#' @keywords internal
+cap_ncores <- function(ncores = NULL, allotment = Sys.getenv("COMPUTE_TASK_VCPU"), verbose = TRUE) {
+  limit <- if(nzchar(allotment)) suppressWarnings(as.integer(allotment)) else 1L
+  if(is.na(limit) || limit < 1) {
+    cli::cli_abort("{.envvar COMPUTE_TASK_VCPU} must be a positive whole number, got {.val {allotment}}.")
+  }
+  n <- if(is.null(ncores)) limit else min(as.integer(ncores), limit)
+  if(verbose) {
+    source <- if(nzchar(allotment)) "this job's vCPU" else "no CPU allotment is stated"
+    cli::cli_alert_info("Running up to {n} model fit{?s} at a time ({source}).")
+  }
+  n
 }
