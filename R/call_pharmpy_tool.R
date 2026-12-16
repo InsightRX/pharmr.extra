@@ -388,7 +388,7 @@ call_pharmpy_tool <- function(
   }
 
   ## Tools inside a job count the host's cores, so cap concurrent fits at the task's allotment.
-  options$ncores <- cap_ncores(options$ncores, verbose = verbose)
+  options$ncores <- cap_ncores(options$ncores, dispatcher = options$dispatcher, verbose = verbose)
 
   ## prepare arguments for call
   args <- c(
@@ -573,23 +573,35 @@ seed_tmdd_results <- function(results, kd, verbose = TRUE) {
 #' Cap Pharmpy's concurrent model fits at the job's CPU allotment
 #'
 #' Pharmpy runs one model fit per core it counts, and inside a container it counts the host's
-#' cores, not the task's. The job platform states the task's vCPU in `COMPUTE_TASK_VCPU`; this
-#' returns `ncores` capped at it, or at 1 when no allotment is stated.
+#' cores, not the task's. When the job platform states the task's vCPU in `COMPUTE_TASK_VCPU`,
+#' `ncores` is capped at it: an unset `ncores` becomes the allotment (1 under the `local_serial`
+#' dispatcher, so a serial run is not turned into an MPI run), and a larger one is lowered. Without
+#' `COMPUTE_TASK_VCPU`, `ncores` is returned as given.
 #'
-#' @param ncores the `ncores` requested, or `NULL` for as many as allowed.
+#' @param ncores the `ncores` requested, or `NULL`.
 #' @param allotment the task's vCPU, as text. Defaults to `COMPUTE_TASK_VCPU`.
+#' @param dispatcher the Pharmpy dispatcher requested, or `NULL` for Pharmpy's default.
 #' @param verbose print the cap that applies?
-#' @returns an integer, the number of fits to run at a time.
+#' @returns the `ncores` to pass to Pharmpy: an integer, or `NULL` when nothing caps it.
 #' @keywords internal
-cap_ncores <- function(ncores = NULL, allotment = Sys.getenv("COMPUTE_TASK_VCPU"), verbose = TRUE) {
-  limit <- if(nzchar(allotment)) suppressWarnings(as.integer(allotment)) else 1L
-  if(is.na(limit) || limit < 1) {
+cap_ncores <- function(ncores = NULL, allotment = Sys.getenv("COMPUTE_TASK_VCPU"), dispatcher = NULL,
+                       verbose = TRUE) {
+  if(!is.null(ncores) && !(is.numeric(ncores) && length(ncores) == 1 && !is.na(ncores) &&
+                           ncores >= 1 && ncores == floor(ncores))) {
+    cli::cli_abort("{.arg ncores} must be a positive whole number, got {.val {ncores}}.")
+  }
+  if(!nzchar(allotment)) {
+    return(ncores)
+  }
+  if(!grepl("^[1-9][0-9]*$", allotment)) {
     cli::cli_abort("{.envvar COMPUTE_TASK_VCPU} must be a positive whole number, got {.val {allotment}}.")
   }
-  n <- if(is.null(ncores)) limit else min(as.integer(ncores), limit)
+  limit <- as.integer(allotment)
+  n <- if(!is.null(ncores)) min(as.integer(ncores), limit)
+       else if(identical(dispatcher, "local_serial")) 1L
+       else limit
   if(verbose) {
-    source <- if(nzchar(allotment)) "this job's vCPU" else "no CPU allotment is stated"
-    cli::cli_alert_info("Running up to {n} model fit{?s} at a time ({source}).")
+    cli::cli_alert_info("Using {.arg ncores} = {n} (this job has {limit} vCPU).")
   }
   n
 }

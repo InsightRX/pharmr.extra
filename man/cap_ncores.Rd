@@ -7,22 +7,27 @@
 cap_ncores(
   ncores = NULL,
   allotment = Sys.getenv("COMPUTE_TASK_VCPU"),
+  dispatcher = NULL,
   verbose = TRUE
 )
 }
 \arguments{
-\item{ncores}{the \code{ncores} requested, or \code{NULL} for as many as allowed.}
+\item{ncores}{the \code{ncores} requested, or \code{NULL}.}
 
 \item{allotment}{the task's vCPU, as text. Defaults to \code{COMPUTE_TASK_VCPU}.}
+
+\item{dispatcher}{the Pharmpy dispatcher requested, or \code{NULL} for Pharmpy's default.}
 
 \item{verbose}{print the cap that applies?}
 }
 \value{
-an integer, the number of fits to run at a time.
+the \code{ncores} to pass to Pharmpy: an integer, or \code{NULL} when nothing caps it.
 }
 \description{
 Pharmpy runs one model fit per core it counts, and inside a container it counts the host's
-cores, not the task's. The job platform states the task's vCPU in \code{COMPUTE_TASK_VCPU}; this
-returns \code{ncores} capped at it, or at 1 when no allotment is stated.
+cores, not the task's. When the job platform states the task's vCPU in \code{COMPUTE_TASK_VCPU},
+\code{ncores} is capped at it: an unset \code{ncores} becomes the allotment (1 under the \code{local_serial}
+dispatcher, so a serial run is not turned into an MPI run), and a larger one is lowered. Without
+\code{COMPUTE_TASK_VCPU}, \code{ncores} is returned as given.
 }
 \keyword{internal}
