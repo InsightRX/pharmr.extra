@@ -1,3 +1,16 @@
+# pharmr.extra 0.0.0.9169
+
+* `run_sim()` reports progress over the regimens: under `verbose = TRUE` it
+  prints how many there are, then a line as each one finishes with its
+  position, label and measured time, e.g. `[2/21] q8w (1 min 5 s)`. This
+  replaces the per-regimen messages, which had no count. Uncertainty runs with
+  the `"replicates"` engine do not report regimens.
+* `run_sim()` prints less that is not about the simulation: the messages about
+  importing `model` now follow `verbose`, `.regimen` is no longer reported as
+  an invalid `$INPUT` name, and Pharmpy's "more columns in $INPUT" warning is
+  silenced for the row-number items `run_sim()` adds itself. The warning still
+  shows for a mismatch between your own model and dataset.
+
 # pharmr.extra 0.0.0.9168
 
 * `call_pharmpy_tool()` caps `ncores` at the job's vCPU when
