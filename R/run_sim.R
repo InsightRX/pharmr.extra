@@ -243,18 +243,22 @@ run_sim <- function(
     }
   } else {
     if(inherits(model, "pharmpy.model.model.Model")) {
-      cli::cli_alert_info("Supplied `model` is a Pharmpy model object.")
+      if(verbose) cli::cli_alert_info("Supplied `model` is a Pharmpy model object.")
     } else {
-      cli::cli_alert_info("Supplied `model` is not a Pharmpy model object. Trying to load in Pharmpy.")
+      if(verbose) cli::cli_alert_info("Supplied `model` is not a Pharmpy model object. Trying to load in Pharmpy.")
       if(!is.null(data) && inherits(data, "data.frame")) {
         data_file <- tempfile(fileext = ".csv")
-        write.csv(data, data_file, quote = F, row.names = F)
+        ## Without run_sim()'s own `.regimen`, which is not a valid $INPUT name:
+        ## create_model_from_file() would drop it with an alert.
+        model_data <- as.data.frame(data)
+        model_data[[".regimen"]] <- NULL
+        write.csv(model_data, data_file, quote = F, row.names = F)
         model <- create_model_from_file(model_file = model, data = data_file)
       } else {
         model <- create_model_from_file(model_file = model)
       }
       if(inherits(model, "pharmpy.model.model.Model")) {
-        cli::cli_alert_info("Model successfully imported as Pharmpy model object.")
+        if(verbose) cli::cli_alert_info("Model successfully imported as Pharmpy model object.")
       } else {
         cli::cli_abort("Could not load model into Pharmpy. Please check supplied model object or model code.")
       }
@@ -419,12 +423,12 @@ run_sim <- function(
 
   ## Loop over regimens to simulate.
   comb <- list()
+  n_regimens <- length(regimens)
+  if(verbose) cli::cli_alert_info("Simulating {n_regimens} regimen{?s}")
   for(reg in regimens) {
     reg_label <- reg$label
     id_i <- file.path(id, paste0("regimen_", reg$index))
-
-    ## Run simulation
-    if(verbose) cli::cli_alert_info("Running simulation ({reg_label})")
+    started <- proc.time()[["elapsed"]]
 
     ## NWPRI engine: NONMEM draws the parameters itself, so there is no
     ## per-replicate model to build and no run_nlme() call — the finished
@@ -448,11 +452,11 @@ run_sim <- function(
         force            = TRUE,
         verbose          = verbose
       )
+      if(verbose) report_regimen_done(reg$index, n_regimens, reg_label, started)
       next
     }
 
     ## Update dataset (in safe way, avoiding pharmr::set_dataset)
-    if(verbose) cli::cli_alert_info("Updating dataset reference")
     new_dataset_file <- tempfile(pattern = "data", fileext = ".csv")
     write.csv(reg$data, new_dataset_file, quote = F, row.names = F)
 
@@ -505,8 +509,8 @@ run_sim <- function(
     }
 
     ## grab table, return
-    if(verbose) cli::cli_alert_info("Exporting simulation results ({reg_label})")
     comb[[reg_label]] <- attr(results, "tables")
+    if(verbose) report_regimen_done(reg$index, n_regimens, reg_label, started)
 
   }
 

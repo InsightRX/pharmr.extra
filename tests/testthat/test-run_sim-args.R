@@ -214,7 +214,7 @@ test_that("run_sim loads a model file through create_model_from_file", {
 
   ## Without data: only the model file is handed over.
   expect_message(
-    run_sim(model = "run1.mod", tool = "nlmixr2", verbose = FALSE),
+    run_sim(model = "run1.mod", tool = "nlmixr2", verbose = TRUE),
     "successfully imported"
   )
   expect_equal(seen[[1]]$model_file, "run1.mod")
@@ -227,6 +227,15 @@ test_that("run_sim loads a model file through create_model_from_file", {
   )
   expect_equal(seen[[2]]$data, dat)
   expect_equal(calls$args[[2]]$data, dat)
+
+  ## `.regimen` stays with the simulation and out of the model's dataset, and
+  ## `verbose = FALSE` covers the import messages too.
+  dat$.regimen <- "A"
+  expect_no_message(
+    run_sim(model = "run1.mod", data = dat, tool = "nlmixr2", verbose = FALSE)
+  )
+  expect_equal(seen[[3]]$data, .sim_dat())
+  expect_equal(calls$args[[3]]$data, dat)
 })
 
 test_that("run_sim aborts when a model file cannot be loaded into Pharmpy", {

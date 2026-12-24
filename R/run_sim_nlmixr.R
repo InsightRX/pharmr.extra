@@ -134,8 +134,13 @@ run_sim_nlmixr <- function(
     on.exit(try(rxode2::rxSetSeed(old_rx_seed), silent = TRUE), add = TRUE)
   }
 
+  n_regimens <- length(unique_regimens)
+  if(verbose) cli::cli_alert_info("Simulating {n_regimens} regimen{?s}")
+  n_done <- 0
+  ## Over the labels, not their positions: `for` turns a factor into character,
+  ## and `comb[[reg_label]]` would index by factor code otherwise.
   for(reg_label in unique_regimens) {
-    if(verbose) cli::cli_alert_info("Running simulation ({reg_label})")
+    started <- proc.time()[["elapsed"]]
     sim_data_regimen <- sim_data |>
       dplyr::filter(.data$.regimen == reg_label) |>
       dplyr::select(-".regimen")
@@ -193,6 +198,8 @@ run_sim_nlmixr <- function(
     out_df <- add_sim_row_index(out_df, row_map)
     out_df$regimen_label <- reg_label
     comb[[reg_label]] <- out_df
+    n_done <- n_done + 1
+    if(verbose) report_regimen_done(n_done, n_regimens, reg_label, started)
   }
 
   out <- dplyr::bind_rows(comb)

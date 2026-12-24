@@ -266,8 +266,10 @@ add_sim_row_items <- function(sim_model, output_file) {
   for(at in sort(inserts, decreasing = TRUE)) {
     lines <- append(lines, items, after = at)
   }
-  new_model <- pharmr::read_model_from_string(
-    code = paste(lines, collapse = "\n")
+  ## $DATA still points at a dataset without the two items (they go into the
+  ## per-regimen datasets later), so Pharmpy warns about the mismatch made here.
+  new_model <- without_input_column_warning(
+    pharmr::read_model_from_string(code = paste(lines, collapse = "\n"))
   )
   new_model$replace(dataset = reticulate::py_none())
 }
@@ -349,4 +351,25 @@ decode_sim_row_items <- function(tab, row_map, warn = TRUE) {
   tab[sim_row_items] <- NULL
   tab$.row <- row
   tab
+}
+
+#' Evaluate `expr` without Pharmpy's "more columns in $INPUT" warning
+#'
+#' Only for a mismatch `run_sim()` creates itself: anywhere else the warning
+#' says that the user's model and dataset do not match. Other warnings still
+#' show, and Python's filters are restored afterwards.
+#'
+#' @param expr expression to evaluate.
+#'
+#' @returns the value of `expr`.
+#' @noRd
+without_input_column_warning <- function(expr) {
+  warnings <- reticulate::import("warnings")
+  with(warnings$catch_warnings(), {
+    warnings$filterwarnings(
+      "ignore",
+      message = "There are more columns in \\$INPUT than in the dataset"
+    )
+    expr
+  })
 }
